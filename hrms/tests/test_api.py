@@ -6,6 +6,7 @@ from hrms.api import (
 	get_company_currencies,
 	get_expense_approval_details,
 	get_holidays_for_employee,
+	get_hr_settings,
 	get_leave_approval_details,
 	get_shift_request_approvers,
 )
@@ -53,3 +54,21 @@ class TestAPI(HRMSTestSuite):
 			get_shift_request_approvers(employee)
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_hr_settings_flags_readable_without_hr_settings_permission(self):
+		user = "test_hr_settings_flags@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc(
+				{"doctype": "User", "email": user, "first_name": "HR Settings Flags", "roles": []}
+			).insert()
+
+		frappe.set_user(user)
+		try:
+			self.assertFalse(frappe.has_permission("HR Settings", "read"))
+			settings = get_hr_settings()
+		finally:
+			frappe.set_user("Administrator")
+
+		self.assertIn("emp_created_by", settings)
+		self.assertIn("enable_multi_currency_expense_claim", settings)
+		self.assertIn("allow_geolocation_tracking", settings)
